@@ -1,0 +1,62 @@
+# Infraestructura local del reto. SOLO desarrollo: credenciales de ejemplo (local-dev-only), puertos en loopback.
+# Levantar: docker compose up -d --wait
+name: infra-local
+services:
+  dynamodb-local:
+    image: "amazon/dynamodb-local:2.5.2"
+    command: ["-jar","DynamoDBLocal.jar","-sharedDb","-inMemory"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL","bash -c ':> /dev/tcp/127.0.0.1/8000' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+  mongo:
+    image: "mongo:7.0.14"
+    ports:
+      - "127.0.0.1:27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: "app"
+    volumes:
+      - "./infra-local/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro"
+    healthcheck:
+      test: ["CMD","mongosh","--quiet","--eval","db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+  mysql:
+    image: "mysql:8.4.2"
+    ports:
+      - "127.0.0.1:3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: "local-dev-only"
+      MYSQL_DATABASE: "app"
+      MYSQL_USER: "app"
+      MYSQL_PASSWORD: "local-dev-only"
+    volumes:
+      - "./infra-local/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro"
+    healthcheck:
+      test: ["CMD-SHELL","mysqladmin ping -h 127.0.0.1 -uroot -plocal-dev-only --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+  postgres:
+    image: "postgres:16.4-alpine"
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: "app"
+      POSTGRES_PASSWORD: "local-dev-only"
+      POSTGRES_DB: "app"
+    volumes:
+      - "./infra-local/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro"
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U app -d app"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
